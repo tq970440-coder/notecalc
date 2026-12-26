@@ -17,6 +17,7 @@ jobs:
           npm init -y
           npm install @capacitor/core @capacitor/cli @capacitor/android
           npx cap init "NoteCalc" "com.tq970440.notecalc" --web-dir="www" || true
+          curl -sL https://cdn.tailwindcss.com -o www/tailwindcss.js
           npx cap add android
           npx cap sync android
           cd android && chmod +x gradlew && ./gradlew assembleDebug
