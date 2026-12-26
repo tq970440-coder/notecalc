@@ -16,7 +16,6 @@ jobs:
       - run: |
           npm init -y
           npm install @capacitor/core @capacitor/cli @capacitor/android
-          npx cap init NoteCalc com.notecalc.app --web-dir www --non-interactive || true
           npx cap add android
           npx cap sync android
           cd android && chmod +x gradlew && ./gradlew assembleDebug
