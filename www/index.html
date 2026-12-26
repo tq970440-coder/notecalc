@@ -1,0 +1,1158 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NoteCalc - Ghi chú & Máy tính thông minh</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'Fira Code', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eef2ff',
+                            100: '#e0e7ff',
+                            500: '#6366f1',
+                            600: '#4f46e5',
+                            700: '#4338ca',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        /* Custom Scrollbar for smooth minimalist look */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(148, 163, 184, 0.4);
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(148, 163, 184, 0.65);
+        }
+        .dark ::-webkit-scrollbar-thumb {
+            background: rgba(71, 85, 105, 0.6);
+        }
+        .dark ::-webkit-scrollbar-thumb:hover {
+            background: rgba(100, 116, 139, 0.8);
+        }
+
+        /* Sync line heights precisely between editor textarea and inline math results */
+        .editor-line-metrics {
+            font-size: 16px;
+            line-height: 2rem; /* 32px */
+            font-family: 'Inter', system-ui, sans-serif;
+        }
+
+        /* Subtle fade/slide animations */
+        @keyframes toastIn {
+            from { opacity: 0; transform: translate(-50%, 16px); }
+            to { opacity: 1; transform: translate(-50%, 0); }
+        }
+        .animate-toast {
+            animation: toastIn 0.2s ease-out forwards;
+        }
+
+        @keyframes modalIn {
+            from { opacity: 0; transform: scale(0.96); }
+            to { opacity: 1; transform: scale(1); }
+        }
+        .animate-modal {
+            animation: modalIn 0.18s ease-out forwards;
+        }
+
+        /* Calculator button press feedback */
+        .calc-btn:active {
+            transform: scale(0.95);
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 h-screen overflow-hidden flex flex-col transition-colors duration-200">
+
+    <!-- ==================== HEADER ==================== -->
+    <header class="h-14 border-b border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md flex items-center justify-between px-3 sm:px-4 shrink-0 z-30">
+        <div class="flex items-center gap-2 sm:gap-3">
+            <!-- Mobile Sidebar Toggle -->
+            <button id="btn-toggle-sidebar" title="Danh sách ghi chú" class="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition-colors">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h10"/>
+                </svg>
+            </button>
+            <!-- Logo -->
+            <div class="flex items-center gap-2 select-none">
+                <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white flex items-center justify-center shadow-sm shadow-indigo-500/30 font-bold text-sm">
+                    NC
+                </div>
+                <span class="font-bold text-lg tracking-tight hidden sm:inline">NoteCalc</span>
+            </div>
+        </div>
+
+        <!-- Center Status / Active Mode Badge -->
+        <div class="hidden md:flex items-center gap-2">
+            <span id="mode-badge" class="text-xs font-medium px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300 border border-indigo-100 dark:border-indigo-500/20">
+                Kết hợp cả hai
+            </span>
+        </div>
+
+        <!-- Right Actions -->
+        <div class="flex items-center gap-1.5 sm:gap-2">
+            <!-- Mobile / Quick Calc Toggle (visible when calculator is enabled) -->
+            <button id="btn-toggle-calc" title="Bật/tắt máy tính bấm tay" class="px-2.5 py-1.5 sm:px-3 rounded-xl text-sm font-medium flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/>
+                </svg>
+                <span class="hidden sm:inline">Máy tính</span>
+            </button>
+
+            <!-- Settings Button -->
+            <button id="btn-open-settings" title="Cài đặt" class="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition-colors">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                </svg>
+            </button>
+        </div>
+    </header>
+
+    <!-- ==================== MAIN WORKSPACE ==================== -->
+    <div class="flex-1 flex overflow-hidden relative">
+
+        <!-- Sidebar Backdrop (Mobile) -->
+        <div id="sidebar-backdrop" class="fixed inset-0 bg-slate-900/40 backdrop-blur-[1px] z-20 hidden lg:hidden"></div>
+
+        <!-- ==================== SIDEBAR (NOTES LIST) ==================== -->
+        <aside id="sidebar" class="w-72 border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col shrink-0 fixed lg:static inset-y-14 left-0 z-20 transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-out">
+            <!-- New Note + Search -->
+            <div class="p-3 space-y-2.5 border-b border-slate-100 dark:border-slate-800/80">
+                <button id="btn-new-note" class="w-full py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-medium text-sm flex items-center justify-center gap-2 shadow-sm shadow-indigo-600/20 transition-colors">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+                    </svg>
+                    Tạo ghi chú mới
+                </button>
+                <div class="relative">
+                    <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                    </svg>
+                    <input id="search-input" type="text" placeholder="Tìm ghi chú..." class="w-full pl-9 pr-3 py-2 text-sm rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-transparent focus:border-indigo-500 focus:bg-white dark:focus:bg-slate-900 outline-none transition-all placeholder:text-slate-400">
+                </div>
+            </div>
+
+            <!-- Notes List Container -->
+            <div id="notes-list" class="flex-1 overflow-y-auto p-2 space-y-1">
+                <!-- Populated dynamically by JS -->
+            </div>
+
+            <!-- Sidebar Footer -->
+            <div class="p-3 border-t border-slate-100 dark:border-slate-800/80 text-xs text-slate-400 flex items-center justify-between">
+                <span id="notes-count">0 ghi chú</span>
+                <span class="flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                    Đã lưu tự động
+                </span>
+            </div>
+        </aside>
+
+        <!-- ==================== NOTE EDITOR PANEL ==================== -->
+        <main id="editor-panel" class="flex-1 flex flex-col min-w-0 bg-slate-50 dark:bg-slate-950 relative">
+            <!-- Note Title Header -->
+            <div class="px-4 sm:px-6 pt-5 pb-3 border-b border-slate-200/70 dark:border-slate-800/70 bg-white dark:bg-slate-900/50 flex items-center justify-between gap-3">
+                <input id="note-title" type="text" placeholder="Tiêu đề ghi chú..." class="w-full bg-transparent text-xl sm:text-2xl font-bold outline-none placeholder:text-slate-300 dark:placeholder:text-slate-600">
+                <button id="btn-delete-note" title="Xóa ghi chú này" class="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors shrink-0">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Subtle helper hint -->
+            <div id="inline-hint" class="px-4 sm:px-6 py-1.5 bg-indigo-50/50 dark:bg-indigo-950/20 border-b border-slate-200/50 dark:border-slate-800/50 text-xs text-slate-500 dark:text-slate-400 flex items-center justify-between">
+                <span>Mẹo: Gõ chữ kèm phép tính (vd: <code class="px-1 py-0.5 rounded bg-slate-200/70 dark:bg-slate-800 font-mono">Ăn uống 120.000 + 35.000</code>) để tự tính ở lề phải.</span>
+                <span class="hidden sm:inline text-slate-400">Nhấp vào kết quả để sao chép</span>
+            </div>
+
+            <!-- Dual-layer Editor (Textarea + Synchronized Right-side Results) -->
+            <div class="flex-1 overflow-y-auto relative flex bg-white dark:bg-slate-950" id="editor-scroll-container">
+                <!-- Textarea side -->
+                <div class="flex-1 min-w-0 relative">
+                    <textarea id="note-content" spellcheck="false" wrap="off" placeholder="Bắt đầu ghi chú hoặc nhập phép tính..." class="editor-line-metrics w-full min-h-full p-4 sm:p-6 bg-transparent resize-none outline-none text-slate-800 dark:text-slate-100 placeholder:text-slate-300 dark:placeholder:text-slate-600 overflow-x-auto"></textarea>
+                </div>
+
+                <!-- Live Inline Results Column -->
+                <div id="results-column" class="w-32 sm:w-44 shrink-0 border-l border-slate-100 dark:border-slate-800/80 bg-slate-50/70 dark:bg-slate-900/40 p-4 sm:py-6 sm:px-4 select-none">
+                    <!-- Populated line-by-line by JS -->
+                </div>
+            </div>
+
+            <!-- Bottom Total Summary Bar -->
+            <div id="total-bar" class="h-14 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 sm:px-6 flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
+                    <span class="font-medium text-slate-700 dark:text-slate-200">Tổng cộng</span>
+                    <span id="total-lines-count" class="text-xs px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800">0 dòng tính</span>
+                </div>
+                <button id="btn-copy-total" title="Nhấp để sao chép tổng" class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-500/15 dark:hover:bg-indigo-500/25 text-indigo-700 dark:text-indigo-300 font-bold text-lg font-mono transition-colors">
+                    <span id="total-value">0</span>
+                    <svg class="w-4 h-4 opacity-70" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+                    </svg>
+                </button>
+            </div>
+        </main>
+
+        <!-- ==================== POCKET CALCULATOR PANEL ==================== -->
+        <aside id="calc-panel" class="w-full sm:w-80 lg:w-84 border-l border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col shrink-0 fixed lg:static bottom-0 right-0 z-20 rounded-t-3xl lg:rounded-none shadow-2xl lg:shadow-none max-h-[82vh] lg:max-h-full transition-transform duration-200 ease-out">
+            <!-- Mobile drag indicator -->
+            <div class="flex lg:hidden justify-center pt-2.5 pb-1">
+                <div class="w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-700"></div>
+            </div>
+
+            <!-- Calc Header -->
+            <div class="px-4 py-2.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <span class="font-semibold text-sm">Máy tính bấm tay</span>
+                </div>
+                <div class="flex items-center gap-1">
+                    <button id="btn-clear-history" title="Xóa lịch sử" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors text-xs">
+                        Xóa LS
+                    </button>
+                    <button id="btn-close-calc" title="Ẩn máy tính" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors lg:hidden">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- History List -->
+            <div id="calc-history" class="h-28 overflow-y-auto px-4 py-2 space-y-1.5 bg-slate-50/70 dark:bg-slate-950/40 border-b border-slate-100 dark:border-slate-800 text-right">
+                <div class="text-xs text-slate-400 text-center py-6">Chưa có lịch sử phép tính</div>
+            </div>
+
+            <!-- Display Screen -->
+            <div class="px-4 pt-3 pb-2 text-right bg-white dark:bg-slate-900">
+                <div id="calc-expression" class="text-sm text-slate-400 dark:text-slate-500 min-h-[20px] font-mono truncate"></div>
+                <div id="calc-display" class="text-3xl font-bold font-mono tracking-tight text-slate-900 dark:text-white truncate mt-0.5">0</div>
+            </div>
+
+            <!-- Insert into Note Buttons -->
+            <div class="px-4 pb-3 flex gap-2">
+                <button id="btn-insert-result" class="flex-1 py-2 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium flex items-center justify-center gap-1.5 shadow-sm shadow-indigo-600/20 transition-colors">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 19l-7-7 7-7m8 14l-7-7 7-7"/>
+                    </svg>
+                    Chèn vào ghi chú
+                </button>
+                <button id="btn-insert-full" title="Chèn cả biểu thức và kết quả" class="py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-medium transition-colors whitespace-nowrap">
+                    Chèn cả phép tính
+                </button>
+            </div>
+
+            <!-- Keypad -->
+            <div class="p-3 pt-1 grid grid-cols-4 gap-2 bg-white dark:bg-slate-900 pb-4 sm:pb-3">
+                <button data-action="clear" class="calc-btn h-12 rounded-2xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-500/15 dark:hover:bg-rose-500/25 text-rose-600 dark:text-rose-400 font-semibold text-base transition-colors">C</button>
+                <button data-action="backspace" class="calc-btn h-12 rounded-2xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-medium flex items-center justify-center transition-colors">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2M3 12l6.414 6.414a2 2 0 001.414.586H19a2 2 0 002-2V7a2 2 0 00-2-2h-8.172a2 2 0 00-1.414.586L3 12z"/>
+                    </svg>
+                </button>
+                <button data-val="%" class="calc-btn h-12 rounded-2xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-base transition-colors">%</button>
+                <button data-val="÷" class="calc-btn h-12 rounded-2xl bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-500/15 dark:hover:bg-indigo-500/25 text-indigo-600 dark:text-indigo-400 font-semibold text-xl transition-colors">÷</button>
+
+                <button data-val="7" class="calc-btn h-12 rounded-2xl bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 font-semibold text-lg transition-colors">7</button>
+                <button data-val="8" class="calc-btn h-12 rounded-2xl bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 font-semibold text-lg transition-colors">8</button>
+                <button data-val="9" class="calc-btn h-12 rounded-2xl bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 font-semibold text-lg transition-colors">9</button>
+                <button data-val="×" class="calc-btn h-12 rounded-2xl bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-500/15 dark:hover:bg-indigo-500/25 text-indigo-600 dark:text-indigo-400 font-semibold text-xl transition-colors">×</button>
+
+                <button data-val="4" class="calc-btn h-12 rounded-2xl bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 font-semibold text-lg transition-colors">4</button>
+                <button data-val="5" class="calc-btn h-12 rounded-2xl bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 font-semibold text-lg transition-colors">5</button>
+                <button data-val="6" class="calc-btn h-12 rounded-2xl bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 font-semibold text-lg transition-colors">6</button>
+                <button data-val="-" class="calc-btn h-12 rounded-2xl bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-500/15 dark:hover:bg-indigo-500/25 text-indigo-600 dark:text-indigo-400 font-semibold text-xl transition-colors">−</button>
+
+                <button data-val="1" class="calc-btn h-12 rounded-2xl bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 font-semibold text-lg transition-colors">1</button>
+                <button data-val="2" class="calc-btn h-12 rounded-2xl bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 font-semibold text-lg transition-colors">2</button>
+                <button data-val="3" class="calc-btn h-12 rounded-2xl bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 font-semibold text-lg transition-colors">3</button>
+                <button data-val="+" class="calc-btn h-12 rounded-2xl bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-500/15 dark:hover:bg-indigo-500/25 text-indigo-600 dark:text-indigo-400 font-semibold text-xl transition-colors">+</button>
+
+                <button data-val="000" class="calc-btn h-12 rounded-2xl bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold text-sm transition-colors">000</button>
+                <button data-val="0" class="calc-btn h-12 rounded-2xl bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 font-semibold text-lg transition-colors">0</button>
+                <button data-val="." class="calc-btn h-12 rounded-2xl bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 font-semibold text-lg transition-colors">,</button>
+                <button data-action="equals" class="calc-btn h-12 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xl shadow-md shadow-indigo-600/25 transition-colors">=</button>
+            </div>
+        </aside>
+    </div>
+
+    <!-- ==================== SETTINGS MODAL ==================== -->
+    <div id="settings-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="animate-modal w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+            <!-- Modal Header -->
+            <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                <h2 class="text-lg font-bold">Cài đặt</h2>
+                <button id="btn-close-settings" class="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 transition-colors">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Modal Body -->
+            <div class="p-6 space-y-6">
+                <!-- Mode Selector -->
+                <div class="space-y-2.5">
+                    <label class="text-sm font-semibold text-slate-700 dark:text-slate-200 block">Chế độ hoạt động</label>
+                    <div class="grid grid-cols-1 gap-2" id="mode-selector">
+                        <label class="flex items-start gap-3 p-3 rounded-2xl border border-slate-200 dark:border-slate-800 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
+                            <input type="radio" name="app-mode" value="both" class="mt-1 accent-indigo-600">
+                            <div>
+                                <div class="text-sm font-semibold">Kết hợp cả hai</div>
+                                <div class="text-xs text-slate-500 dark:text-slate-400">Vừa tự tính trên từng dòng, vừa có máy tính bấm tay bên cạnh</div>
+                            </div>
+                        </label>
+                        <label class="flex items-start gap-3 p-3 rounded-2xl border border-slate-200 dark:border-slate-800 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
+                            <input type="radio" name="app-mode" value="inline" class="mt-1 accent-indigo-600">
+                            <div>
+                                <div class="text-sm font-semibold">Chỉ ghi chú tự tính</div>
+                                <div class="text-xs text-slate-500 dark:text-slate-400">Tập trung tối đa vào không gian ghi chú kiểu Soulver/Numi</div>
+                            </div>
+                        </label>
+                        <label class="flex items-start gap-3 p-3 rounded-2xl border border-slate-200 dark:border-slate-800 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
+                            <input type="radio" name="app-mode" value="calc" class="mt-1 accent-indigo-600">
+                            <div>
+                                <div class="text-sm font-semibold">Chỉ máy tính bấm tay</div>
+                                <div class="text-xs text-slate-500 dark:text-slate-400">Ẩn cột tự tính, dùng ghi chú thường + bàn phím máy tính</div>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Theme Toggle -->
+                <div class="flex items-center justify-between">
+                    <div>
+                        <div class="text-sm font-semibold text-slate-700 dark:text-slate-200">Giao diện tối (Dark mode)</div>
+                        <div class="text-xs text-slate-500 dark:text-slate-400">Dịu mắt hơn khi sử dụng ban đêm</div>
+                    </div>
+                    <button id="toggle-theme" type="button" class="w-12 h-7 rounded-full bg-slate-200 dark:bg-indigo-600 relative transition-colors">
+                        <span id="toggle-theme-knob" class="w-5 h-5 rounded-full bg-white shadow absolute top-1 left-1 dark:translate-x-5 transition-transform"></span>
+                    </button>
+                </div>
+
+                <!-- Number Formatting Toggle -->
+                <div class="flex items-center justify-between">
+                    <div>
+                        <div class="text-sm font-semibold text-slate-700 dark:text-slate-200">Phân cách hàng nghìn</div>
+                        <div class="text-xs text-slate-500 dark:text-slate-400">Hiển thị dạng 3.500.000 thay vì 3500000</div>
+                    </div>
+                    <button id="toggle-format" type="button" class="w-12 h-7 rounded-full bg-indigo-600 relative transition-colors">
+                        <span id="toggle-format-knob" class="w-5 h-5 rounded-full bg-white shadow absolute top-1 left-1 translate-x-5 transition-transform"></span>
+                    </button>
+                </div>
+
+                <!-- Show Total Bar Toggle -->
+                <div class="flex items-center justify-between">
+                    <div>
+                        <div class="text-sm font-semibold text-slate-700 dark:text-slate-200">Hiển thị thanh tổng cộng</div>
+                        <div class="text-xs text-slate-500 dark:text-slate-400">Tự động cộng tất cả các dòng có kết quả</div>
+                    </div>
+                    <button id="toggle-total" type="button" class="w-12 h-7 rounded-full bg-indigo-600 relative transition-colors">
+                        <span id="toggle-total-knob" class="w-5 h-5 rounded-full bg-white shadow absolute top-1 left-1 translate-x-5 transition-transform"></span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Modal Footer -->
+            <div class="px-6 py-4 bg-slate-50 dark:bg-slate-800/50 border-t border-slate-100 dark:border-slate-800 flex justify-end">
+                <button id="btn-done-settings" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium transition-colors">
+                    Hoàn tất
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== CONFIRM DELETE MODAL (NO native confirm) ==================== -->
+    <div id="confirm-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="animate-modal w-full max-w-sm bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 p-6 space-y-4">
+            <h3 class="text-lg font-bold">Xóa ghi chú?</h3>
+            <p class="text-sm text-slate-500 dark:text-slate-400">Ghi chú này sẽ bị xóa vĩnh viễn và không thể khôi phục.</p>
+            <div class="flex justify-end gap-2 pt-2">
+                <button id="btn-cancel-delete" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-sm font-medium transition-colors">Hủy</button>
+                <button id="btn-confirm-delete" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-medium transition-colors">Xóa ngay</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== TOAST NOTIFICATION ==================== -->
+    <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[60] hidden animate-toast px-4 py-2.5 rounded-2xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-sm font-medium shadow-xl flex items-center gap-2">
+        <svg class="w-4 h-4 text-emerald-400 dark:text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
+        </svg>
+        <span id="toast-msg">Đã sao chép</span>
+    </div>
+
+    <!-- ==================== APPLICATION LOGIC ==================== -->
+    <script>
+        // Storage keys
+        const STORAGE_KEY_NOTES = 'notecalc_notes_v1';
+        const STORAGE_KEY_ACTIVE = 'notecalc_active_note_v1';
+        const STORAGE_KEY_SETTINGS = 'notecalc_settings_v1';
+        const STORAGE_KEY_HISTORY = 'notecalc_calc_history_v1';
+
+        // Default sample notes in Vietnamese
+        const DEFAULT_NOTES = [
+            {
+                id: 'note-sample-1',
+                title: 'Chi tiêu tháng này',
+                content: [
+                    'Tiền thuê nhà 3.500.000',
+                    'Điện nước + internet 450.000 + 220.000',
+                    'Ăn uống tuần đầu 1.200.000 + 350.000',
+                    'Cà phê & gặp bạn bè 65.000 * 4',
+                    'Gửi xe tháng 150.000',
+                    'Mua sách học tập 280.000 - 10%'
+                ].join('\n'),
+                updatedAt: Date.now()
+            },
+            {
+                id: 'note-sample-2',
+                title: 'Chia tiền đi ăn nhóm',
+                content: [
+                    'Lẩu nướng 1.450.000',
+                    'Nước ngọt & trà 180.000',
+                    'Phí phục vụ (1450000 + 180000) * 5%',
+                    'Tip nhân viên 50.000',
+                    'Mỗi người trả (4 người) (1711500 + 50000) / 4'
+                ].join('\n'),
+                updatedAt: Date.now() - 86400000
+            }
+        ];
+
+        // Default settings
+        const DEFAULT_SETTINGS = {
+            mode: 'both',       // 'both' | 'inline' | 'calc'
+            darkMode: false,
+            formatNumbers: true,
+            showTotalBar: true
+        };
+
+        // App State
+        let notes = [];
+        let activeNoteId = null;
+        let settings = { ...DEFAULT_SETTINGS };
+        let calcHistory = [];
+        let calcInput = '0';
+        let calcLastExpression = '';
+        let isCalcPanelOpen = true; // Used on mobile/quick toggle
+        let searchQuery = '';
+
+        // DOM Elements
+        const el = {
+            sidebar: document.getElementById('sidebar'),
+            sidebarBackdrop: document.getElementById('sidebar-backdrop'),
+            btnToggleSidebar: document.getElementById('btn-toggle-sidebar'),
+            btnNewNote: document.getElementById('btn-new-note'),
+            searchInput: document.getElementById('search-input'),
+            notesList: document.getElementById('notes-list'),
+            notesCount: document.getElementById('notes-count'),
+
+            noteTitle: document.getElementById('note-title'),
+            noteContent: document.getElementById('note-content'),
+            btnDeleteNote: document.getElementById('btn-delete-note'),
+            resultsColumn: document.getElementById('results-column'),
+            inlineHint: document.getElementById('inline-hint'),
+            totalBar: document.getElementById('total-bar'),
+            totalValue: document.getElementById('total-value'),
+            totalLinesCount: document.getElementById('total-lines-count'),
+            btnCopyTotal: document.getElementById('btn-copy-total'),
+
+            calcPanel: document.getElementById('calc-panel'),
+            btnToggleCalc: document.getElementById('btn-toggle-calc'),
+            btnCloseCalc: document.getElementById('btn-close-calc'),
+            calcDisplay: document.getElementById('calc-display'),
+            calcExpression: document.getElementById('calc-expression'),
+            calcHistory: document.getElementById('calc-history'),
+            btnClearHistory: document.getElementById('btn-clear-history'),
+            btnInsertResult: document.getElementById('btn-insert-result'),
+            btnInsertFull: document.getElementById('btn-insert-full'),
+
+            modeBadge: document.getElementById('mode-badge'),
+            settingsModal: document.getElementById('settings-modal'),
+            btnOpenSettings: document.getElementById('btn-open-settings'),
+            btnCloseSettings: document.getElementById('btn-close-settings'),
+            btnDoneSettings: document.getElementById('btn-done-settings'),
+            toggleTheme: document.getElementById('toggle-theme'),
+            toggleThemeKnob: document.getElementById('toggle-theme-knob'),
+            toggleFormat: document.getElementById('toggle-format'),
+            toggleFormatKnob: document.getElementById('toggle-format-knob'),
+            toggleTotal: document.getElementById('toggle-total'),
+            toggleTotalKnob: document.getElementById('toggle-total-knob'),
+
+            confirmModal: document.getElementById('confirm-modal'),
+            btnCancelDelete: document.getElementById('btn-cancel-delete'),
+            btnConfirmDelete: document.getElementById('btn-confirm-delete'),
+
+            toast: document.getElementById('toast'),
+            toastMsg: document.getElementById('toast-msg'),
+        };
+
+        // ==================== UTILITIES ====================
+
+        function showToast(message) {
+            el.toastMsg.textContent = message;
+            el.toast.classList.remove('hidden');
+            clearTimeout(window._toastTimer);
+            window._toastTimer = setTimeout(() => {
+                el.toast.classList.add('hidden');
+            }, 2200);
+        }
+
+        function copyText(text) {
+            const temp = document.createElement('textarea');
+            temp.value = text;
+            document.body.appendChild(temp);
+            temp.select();
+            try {
+                document.execCommand('copy');
+                showToast('Đã sao chép: ' + text);
+            } catch (e) {
+                showToast('Không thể sao chép');
+            }
+            document.body.removeChild(temp);
+        }
+
+        function formatNumber(num) {
+            if (typeof num !== 'number' || !isFinite(num)) return '';
+            // Round floating point noise
+            const rounded = Math.round(num * 10000) / 10000;
+            if (settings.formatNumbers) {
+                return rounded.toLocaleString('vi-VN', { maximumFractionDigits: 4 });
+            }
+            return String(rounded);
+        }
+
+        function escapeHtml(str) {
+            return str.replace(/[&<>"']/g, c => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[c]));
+        }
+
+        // ==================== STORAGE ====================
+
+        function loadState() {
+            try {
+                const savedNotes = localStorage.getItem(STORAGE_KEY_NOTES);
+                notes = savedNotes ? JSON.parse(savedNotes) : DEFAULT_NOTES;
+                if (!Array.isArray(notes) || notes.length === 0) {
+                    notes = JSON.parse(JSON.stringify(DEFAULT_NOTES));
+                }
+
+                const savedActive = localStorage.getItem(STORAGE_KEY_ACTIVE);
+                activeNoteId = notes.some(n => n.id === savedActive) ? savedActive : notes[0].id;
+
+                const savedSettings = localStorage.getItem(STORAGE_KEY_SETTINGS);
+                settings = savedSettings ? { ...DEFAULT_SETTINGS, ...JSON.parse(savedSettings) } : { ...DEFAULT_SETTINGS };
+
+                const savedHistory = localStorage.getItem(STORAGE_KEY_HISTORY);
+                calcHistory = savedHistory ? JSON.parse(savedHistory) : [];
+            } catch (e) {
+                notes = JSON.parse(JSON.stringify(DEFAULT_NOTES));
+                activeNoteId = notes[0].id;
+                settings = { ...DEFAULT_SETTINGS };
+                calcHistory = [];
+            }
+        }
+
+        function saveNotes() {
+            try {
+                localStorage.setItem(STORAGE_KEY_NOTES, JSON.stringify(notes));
+                localStorage.setItem(STORAGE_KEY_ACTIVE, activeNoteId);
+            } catch (e) {}
+        }
+
+        function saveSettings() {
+            try {
+                localStorage.setItem(STORAGE_KEY_SETTINGS, JSON.stringify(settings));
+            } catch (e) {}
+        }
+
+        function saveHistory() {
+            try {
+                localStorage.setItem(STORAGE_KEY_HISTORY, JSON.stringify(calcHistory.slice(0, 30)));
+            } catch (e) {}
+        }
+
+        // ==================== SMART INLINE MATH PARSER ====================
+
+        /**
+         * Safely evaluates a single line of Vietnamese note text for math.
+         * Supports: +, -, *, /, %, ×, ÷, parentheses, Vietnamese thousand dots (3.500.000).
+         */
+        function evaluateLine(rawLine) {
+            const trimmed = rawLine.trim();
+            if (!trimmed) return null;
+
+            // Replace visual operators
+            let line = trimmed
+                .replace(/×/g, '*')
+                .replace(/÷/g, '/')
+                .replace(/−/g, '-');
+
+            // Remove Vietnamese thousand separators like 3.500.000 -> 3500000
+            // Matches digits followed by .ddd repeating
+            line = line.replace(/\b\d{1,3}(?:\.\d{3})+\b/g, match => match.replace(/\./g, ''));
+
+            // Extract math expression candidates from the line (ignore text labels)
+            // Keep only math tokens: digits, decimal dot, operators, parentheses, spaces, %
+            const matches = line.match(/[0-9()+\-*/.%\s]+/g);
+            if (!matches) return null;
+
+            // Choose the longest segment containing at least one digit
+            let expr = matches
+                .filter(seg => /\d/.test(seg))
+                .sort((a, b) => b.trim().length - a.trim().length)[0];
+
+            if (!expr) return null;
+            expr = expr.trim();
+
+            // Strip trailing operators if user is still typing
+            expr = expr.replace(/[+\-*/(]+$/, '').trim();
+            if (!expr || !/\d/.test(expr)) return null;
+
+            // Handle percentage patterns:
+            // "100 - 10%" -> "100 - (100 * 0.1)"
+            // "100 + 10%" -> "100 + (100 * 0.1)"
+            // "50%" -> "(50/100)"
+            expr = expr.replace(/(\d+(?:\.\d+)?)\s*([+\-])\s*(\d+(?:\.\d+)?)%/g, '($1 $2 ($1 * $3 / 100))');
+            expr = expr.replace(/(\d+(?:\.\d+)?)%/g, '($1/100)');
+
+            // Final strict character whitelist for safe evaluation
+            if (!/^[0-9+\-*/().\s]+$/.test(expr)) return null;
+
+            try {
+                // Evaluate safely using Function constructor
+                const result = Function('"use strict"; return (' + expr + ')')();
+                if (typeof result === 'number' && isFinite(result)) {
+                    return result;
+                }
+            } catch (e) {
+                return null;
+            }
+            return null;
+        }
+
+        function renderInlineResults() {
+            const text = el.noteContent.value;
+            const lines = text.split('\n');
+            let sum = 0;
+            let count = 0;
+
+            const showInline = settings.mode === 'both' || settings.mode === 'inline';
+
+            if (!showInline) {
+                el.resultsColumn.classList.add('hidden');
+                el.inlineHint.classList.add('hidden');
+                el.totalBar.classList.add('hidden');
+                return;
+            }
+
+            el.resultsColumn.classList.remove('hidden');
+            el.inlineHint.classList.remove('hidden');
+
+            let html = '';
+            lines.forEach((line) => {
+                const val = evaluateLine(line);
+                if (val !== null) {
+                    sum += val;
+                    count++;
+                    const formatted = formatNumber(val);
+                    html += `<div class="editor-line-metrics text-right font-mono font-semibold text-indigo-600 dark:text-indigo-400 truncate cursor-pointer hover:text-indigo-800 dark:hover:text-indigo-300 transition-colors" data-copy="${formatted}" title="Nhấp để sao chép: ${formatted}">= ${formatted}</div>`;
+                } else {
+                    html += `<div class="editor-line-metrics text-right text-transparent select-none">.</div>`;
+                }
+            });
+
+            el.resultsColumn.innerHTML = html;
+
+            // Total bar visibility
+            if (settings.showTotalBar) {
+                el.totalBar.classList.remove('hidden');
+                el.totalValue.textContent = formatNumber(sum);
+                el.totalLinesCount.textContent = `${count} dòng tính`;
+            } else {
+                el.totalBar.classList.add('hidden');
+            }
+        }
+
+        // ==================== NOTES MANAGEMENT ====================
+
+        function getActiveNote() {
+            return notes.find(n => n.id === activeNoteId) || notes[0];
+        }
+
+        function renderNotesList() {
+            const q = searchQuery.trim().toLowerCase();
+            const filtered = notes.filter(n =>
+                n.title.toLowerCase().includes(q) || n.content.toLowerCase().includes(q)
+            );
+
+            el.notesCount.textContent = `${notes.length} ghi chú`;
+
+            if (filtered.length === 0) {
+                el.notesList.innerHTML = `<div class="text-center text-xs text-slate-400 py-8 px-3">Không tìm thấy ghi chú phù hợp</div>`;
+                return;
+            }
+
+            el.notesList.innerHTML = filtered.map(note => {
+                const isActive = note.id === activeNoteId;
+                const preview = note.content.split('\n').find(l => l.trim()) || 'Ghi chú trống...';
+                const dateStr = new Date(note.updatedAt).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' });
+                return `
+                    <button data-note-id="${note.id}" class="note-item w-full text-left p-3 rounded-2xl transition-colors ${isActive
+                        ? 'bg-indigo-50 dark:bg-indigo-500/15 text-indigo-900 dark:text-indigo-100 border border-indigo-200/70 dark:border-indigo-500/30'
+                        : 'hover:bg-slate-100 dark:hover:bg-slate-800/70 border border-transparent text-slate-700 dark:text-slate-300'}">
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="font-semibold text-sm truncate">${escapeHtml(note.title || 'Không có tiêu đề')}</div>
+                            <span class="text-[11px] text-slate-400 shrink-0">${dateStr}</span>
+                        </div>
+                        <div class="text-xs text-slate-500 dark:text-slate-400 truncate mt-1">${escapeHtml(preview)}</div>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function loadActiveNoteIntoEditor() {
+            const note = getActiveNote();
+            if (!note) return;
+            el.noteTitle.value = note.title;
+            el.noteContent.value = note.content;
+            renderInlineResults();
+        }
+
+        function createNewNote() {
+            const newNote = {
+                id: 'note-' + Date.now(),
+                title: 'Ghi chú mới',
+                content: '',
+                updatedAt: Date.now()
+            };
+            notes.unshift(newNote);
+            activeNoteId = newNote.id;
+            saveNotes();
+            renderNotesList();
+            loadActiveNoteIntoEditor();
+            closeSidebarMobile();
+            el.noteTitle.focus();
+            el.noteTitle.select();
+        }
+
+        function deleteActiveNote() {
+            if (notes.length <= 1) {
+                notes[0].title = 'Ghi chú mới';
+                notes[0].content = '';
+                notes[0].updatedAt = Date.now();
+                saveNotes();
+                renderNotesList();
+                loadActiveNoteIntoEditor();
+                showToast('Đã làm trống ghi chú duy nhất');
+                return;
+            }
+            const idx = notes.findIndex(n => n.id === activeNoteId);
+            if (idx !== -1) {
+                notes.splice(idx, 1);
+                activeNoteId = notes[0].id;
+                saveNotes();
+                renderNotesList();
+                loadActiveNoteIntoEditor();
+                showToast('Đã xóa ghi chú');
+            }
+        }
+
+        function insertTextAtCursor(textToInsert) {
+            const textarea = el.noteContent;
+            const start = textarea.selectionStart ?? textarea.value.length;
+            const end = textarea.selectionEnd ?? textarea.value.length;
+            const before = textarea.value.substring(0, start);
+            const after = textarea.value.substring(end);
+            textarea.value = before + textToInsert + after;
+            const newPos = start + textToInsert.length;
+            textarea.focus();
+            textarea.setSelectionRange(newPos, newPos);
+
+            // Sync state
+            const note = getActiveNote();
+            if (note) {
+                note.content = textarea.value;
+                note.updatedAt = Date.now();
+                saveNotes();
+                renderNotesList();
+                renderInlineResults();
+            }
+            showToast('Đã chèn vào ghi chú');
+        }
+
+        // ==================== POCKET CALCULATOR LOGIC ====================
+
+        function renderCalc() {
+            el.calcDisplay.textContent = calcInput;
+            el.calcExpression.textContent = calcLastExpression;
+        }
+
+        function renderCalcHistory() {
+            if (calcHistory.length === 0) {
+                el.calcHistory.innerHTML = `<div class="text-xs text-slate-400 text-center py-6">Chưa có lịch sử phép tính</div>`;
+                return;
+            }
+            el.calcHistory.innerHTML = calcHistory.map(item => `
+                <div class="cursor-pointer hover:bg-slate-200/60 dark:hover:bg-slate-800/80 rounded-lg px-2 py-1 transition-colors" data-hist-res="${escapeHtml(item.result)}">
+                    <div class="text-[11px] text-slate-400 font-mono truncate">${escapeHtml(item.expr)}</div>
+                    <div class="text-sm font-semibold text-slate-700 dark:text-slate-200 font-mono">= ${escapeHtml(item.result)}</div>
+                </div>
+            `).join('');
+        }
+
+        function safeEvalCalc(inputStr) {
+            let expr = inputStr
+                .replace(/×/g, '*')
+                .replace(/÷/g, '/')
+                .replace(/−/g, '-');
+
+            expr = expr.replace(/(\d+(?:\.\d+)?)%/g, '($1/100)');
+            if (!/^[0-9+\-*/().\s]+$/.test(expr)) return null;
+
+            try {
+                const res = Function('"use strict"; return (' + expr + ')')();
+                if (typeof res === 'number' && isFinite(res)) {
+                    return Math.round(res * 10000000) / 10000000;
+                }
+            } catch (e) {
+                return null;
+            }
+            return null;
+        }
+
+        function handleCalcInput(val) {
+            if (calcInput === 'Lỗi') calcInput = '0';
+            if (calcInput === '0' && /[0-9]/.test(val)) {
+                calcInput = val;
+            } else if (calcInput === '0' && val === '000') {
+                calcInput = '0';
+            } else {
+                calcInput += val;
+            }
+            renderCalc();
+        }
+
+        function handleCalcAction(action) {
+            if (action === 'clear') {
+                calcInput = '0';
+                calcLastExpression = '';
+                renderCalc();
+            } else if (action === 'backspace') {
+                if (calcInput === 'Lỗi' || calcInput.length <= 1) {
+                    calcInput = '0';
+                } else {
+                    calcInput = calcInput.slice(0, -1);
+                }
+                renderCalc();
+            } else if (action === 'equals') {
+                const res = safeEvalCalc(calcInput);
+                if (res === null) {
+                    calcInput = 'Lỗi';
+                } else {
+                    const exprSaved = calcInput;
+                    const formattedRes = formatNumber(res);
+                    calcLastExpression = exprSaved + ' =';
+                    calcHistory.unshift({ expr: exprSaved, result: formattedRes, raw: String(res) });
+                    saveHistory();
+                    renderCalcHistory();
+                    calcInput = String(res);
+                }
+                renderCalc();
+            }
+        }
+
+        // ==================== SETTINGS & LAYOUT ====================
+
+        function applySettings() {
+            // Dark mode
+            if (settings.darkMode) {
+                document.documentElement.classList.add('dark');
+                el.toggleTheme.classList.replace('bg-slate-200', 'bg-indigo-600');
+                el.toggleThemeKnob.classList.add('translate-x-5');
+            } else {
+                document.documentElement.classList.remove('dark');
+                el.toggleTheme.classList.replace('bg-indigo-600', 'bg-slate-200');
+                el.toggleThemeKnob.classList.remove('translate-x-5');
+            }
+
+            // Format toggle UI
+            if (settings.formatNumbers) {
+                el.toggleFormat.classList.replace('bg-slate-200', 'bg-indigo-600');
+                el.toggleFormatKnob.classList.add('translate-x-5');
+            } else {
+                el.toggleFormat.classList.replace('bg-indigo-600', 'bg-slate-200');
+                el.toggleFormatKnob.classList.remove('translate-x-5');
+            }
+
+            // Total bar toggle UI
+            if (settings.showTotalBar) {
+                el.toggleTotal.classList.replace('bg-slate-200', 'bg-indigo-600');
+                el.toggleTotalKnob.classList.add('translate-x-5');
+            } else {
+                el.toggleTotal.classList.replace('bg-indigo-600', 'bg-slate-200');
+                el.toggleTotalKnob.classList.remove('translate-x-5');
+            }
+
+            // Mode radio selection
+            document.querySelectorAll('input[name="app-mode"]').forEach(radio => {
+                radio.checked = radio.value === settings.mode;
+            });
+
+            // Mode badge text
+            const labels = {
+                both: 'Kết hợp cả hai',
+                inline: 'Chỉ ghi chú tự tính',
+                calc: 'Chỉ máy tính bấm tay'
+            };
+            el.modeBadge.textContent = labels[settings.mode] || labels.both;
+
+            // Show/hide calculator panel based on mode
+            if (settings.mode === 'inline') {
+                el.calcPanel.classList.add('hidden');
+                el.btnToggleCalc.classList.add('hidden');
+            } else {
+                el.btnToggleCalc.classList.remove('hidden');
+                if (isCalcPanelOpen) {
+                    el.calcPanel.classList.remove('hidden');
+                } else {
+                    el.calcPanel.classList.add('hidden');
+                }
+            }
+
+            renderInlineResults();
+        }
+
+        function openSidebarMobile() {
+            el.sidebar.classList.remove('-translate-x-full');
+            el.sidebarBackdrop.classList.remove('hidden');
+        }
+
+        function closeSidebarMobile() {
+            el.sidebar.classList.add('-translate-x-full');
+            el.sidebarBackdrop.classList.add('hidden');
+        }
+
+        // ==================== EVENT LISTENERS ====================
+
+        function initEvents() {
+            // Sidebar toggle
+            el.btnToggleSidebar.addEventListener('click', () => {
+                const isClosed = el.sidebar.classList.contains('-translate-x-full');
+                if (isClosed) openSidebarMobile();
+                else closeSidebarMobile();
+            });
+            el.sidebarBackdrop.addEventListener('click', closeSidebarMobile);
+
+            // New note
+            el.btnNewNote.addEventListener('click', createNewNote);
+
+            // Search
+            el.searchInput.addEventListener('input', (e) => {
+                searchQuery = e.target.value;
+                renderNotesList();
+            });
+
+            // Switch note
+            el.notesList.addEventListener('click', (e) => {
+                const item = e.target.closest('[data-note-id]');
+                if (!item) return;
+                activeNoteId = item.dataset.noteId;
+                saveNotes();
+                renderNotesList();
+                loadActiveNoteIntoEditor();
+                closeSidebarMobile();
+            });
+
+            // Edit note title & content
+            el.noteTitle.addEventListener('input', () => {
+                const note = getActiveNote();
+                if (!note) return;
+                note.title = el.noteTitle.value;
+                note.updatedAt = Date.now();
+                saveNotes();
+                renderNotesList();
+            });
+
+            el.noteContent.addEventListener('input', () => {
+                const note = getActiveNote();
+                if (!note) return;
+                note.content = el.noteContent.value;
+                note.updatedAt = Date.now();
+                saveNotes();
+                renderNotesList();
+                renderInlineResults();
+            });
+
+            // Click inline result to copy
+            el.resultsColumn.addEventListener('click', (e) => {
+                const target = e.target.closest('[data-copy]');
+                if (target) copyText(target.dataset.copy);
+            });
+
+            // Copy total button
+            el.btnCopyTotal.addEventListener('click', () => {
+                copyText(el.totalValue.textContent);
+            });
+
+            // Delete note modal
+            el.btnDeleteNote.addEventListener('click', () => {
+                el.confirmModal.classList.remove('hidden');
+                el.confirmModal.classList.add('flex');
+            });
+            el.btnCancelDelete.addEventListener('click', () => {
+                el.confirmModal.classList.add('hidden');
+                el.confirmModal.classList.remove('flex');
+            });
+            el.btnConfirmDelete.addEventListener('click', () => {
+                el.confirmModal.classList.add('hidden');
+                el.confirmModal.classList.remove('flex');
+                deleteActiveNote();
+            });
+
+            // Calculator toggle button
+            el.btnToggleCalc.addEventListener('click', () => {
+                isCalcPanelOpen = !isCalcPanelOpen;
+                applySettings();
+            });
+            el.btnCloseCalc.addEventListener('click', () => {
+                isCalcPanelOpen = false;
+                applySettings();
+            });
+
+            // Calculator buttons
+            el.calcPanel.addEventListener('click', (e) => {
+                const btn = e.target.closest('button');
+                if (!btn) return;
+                if (btn.dataset.val) handleCalcInput(btn.dataset.val);
+                else if (btn.dataset.action) handleCalcAction(btn.dataset.action);
+            });
+
+            // Calculator history click
+            el.calcHistory.addEventListener('click', (e) => {
+                const row = e.target.closest('[data-hist-res]');
+                if (!row) return;
+                copyText(row.dataset.histRes);
+            });
+
+            el.btnClearHistory.addEventListener('click', () => {
+                calcHistory = [];
+                saveHistory();
+                renderCalcHistory();
+            });
+
+            // Insert into note buttons
+            el.btnInsertResult.addEventListener('click', () => {
+                const val = safeEvalCalc(calcInput);
+                const formatted = val !== null ? formatNumber(val) : calcInput;
+                insertTextAtCursor(formatted);
+            });
+
+            el.btnInsertFull.addEventListener('click', () => {
+                const val = safeEvalCalc(calcInput);
+                if (val !== null && /[+\-×÷*/%]/.test(calcInput)) {
+                    insertTextAtCursor(`${calcInput} = ${formatNumber(val)}`);
+                } else {
+                    insertTextAtCursor(calcInput);
+                }
+            });
+
+            // Settings modal
+            el.btnOpenSettings.addEventListener('click', () => {
+                el.settingsModal.classList.remove('hidden');
+                el.settingsModal.classList.add('flex');
+            });
+            const closeSettings = () => {
+                el.settingsModal.classList.add('hidden');
+                el.settingsModal.classList.remove('flex');
+            };
+            el.btnCloseSettings.addEventListener('click', closeSettings);
+            el.btnDoneSettings.addEventListener('click', closeSettings);
+
+            // Settings controls
+            document.querySelectorAll('input[name="app-mode"]').forEach(radio => {
+                radio.addEventListener('change', (e) => {
+                    settings.mode = e.target.value;
+                    if (settings.mode !== 'inline') isCalcPanelOpen = true;
+                    saveSettings();
+                    applySettings();
+                });
+            });
+
+            el.toggleTheme.addEventListener('click', () => {
+                settings.darkMode = !settings.darkMode;
+                saveSettings();
+                applySettings();
+            });
+
+            el.toggleFormat.addEventListener('click', () => {
+                settings.formatNumbers = !settings.formatNumbers;
+                saveSettings();
+                applySettings();
+            });
+
+            el.toggleTotal.addEventListener('click', () => {
+                settings.showTotalBar = !settings.showTotalBar;
+                saveSettings();
+                applySettings();
+            });
+
+            // Keyboard support when NOT typing inside inputs/textarea
+            document.addEventListener('keydown', (e) => {
+                const tag = document.activeElement.tagName;
+                if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+                if (settings.mode === 'inline' || !isCalcPanelOpen) return;
+
+                if (/^[0-9.]$/.test(e.key)) handleCalcInput(e.key);
+                else if (e.key === '+') handleCalcInput('+');
+                else if (e.key === '-') handleCalcInput('-');
+                else if (e.key === '*') handleCalcInput('×');
+                else if (e.key === '/') { e.preventDefault(); handleCalcInput('÷'); }
+                else if (e.key === '%') handleCalcInput('%');
+                else if (e.key === 'Enter' || e.key === '=') { e.preventDefault(); handleCalcAction('equals'); }
+                else if (e.key === 'Backspace') handleCalcAction('backspace');
+                else if (e.key === 'Escape') handleCalcAction('clear');
+            });
+        }
+
+        // ==================== INIT ====================
+        window.addEventListener('DOMContentLoaded', () => {
+            loadState();
+            // Collapse calculator drawer by default on narrow mobile screens
+            if (window.innerWidth < 1024) {
+                isCalcPanelOpen = false;
+            }
+            applySettings();
+            renderNotesList();
+            loadActiveNoteIntoEditor();
+            renderCalc();
+            renderCalcHistory();
+            initEvents();
+        });
+    </script>
+</body>
+</html>
